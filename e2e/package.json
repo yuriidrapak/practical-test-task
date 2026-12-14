@@ -1,0 +1,21 @@
+{
+  "name": "e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "open": "playwright test --ui",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint . --type-aware --max-warnings 0",
+    "lint:fix": "oxlint . --type-aware --max-warnings 0 --fix",
+    "format:check": "oxfmt --check ."
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
+    "dotenv": "18.0.10",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2"
+  }
+}

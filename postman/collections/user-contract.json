@@ -1,0 +1,292 @@
+{
+  "info": {
+    "_postman_id": "4a470b26-8351-4ca7-9444-b9f14da99108",
+    "name": "User contracts",
+    "description": "Check complete user schemas for two existing users and empty 404 responses for missing, zero and nonnumeric IDs. Schema controls mutate a copy of a live response to prove missing properties, incorrect types, blank strings, invalid IDs and invalid email addresses are rejected. They are validator checks, not simulated server responses.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const nonEmptyString = { type: 'string', minLength: 1, pattern: '\\\\S' };",
+          "const positiveInteger = { type: 'integer', minimum: 1 };",
+          "const userSchema = {",
+          "  type: 'object',",
+          "  required: ['id', 'name', 'username', 'email', 'address', 'phone', 'website', 'company'],",
+          "  properties: {",
+          "    id: positiveInteger,",
+          "    name: nonEmptyString,",
+          "    username: nonEmptyString,",
+          "    email: { ...nonEmptyString, format: 'email' },",
+          "    address: {",
+          "      type: 'object',",
+          "      required: ['street', 'suite', 'city', 'zipcode', 'geo'],",
+          "      properties: {",
+          "        street: nonEmptyString,",
+          "        suite: nonEmptyString,",
+          "        city: nonEmptyString,",
+          "        zipcode: nonEmptyString,",
+          "        geo: {",
+          "          type: 'object',",
+          "          required: ['lat', 'lng'],",
+          "          properties: { lat: nonEmptyString, lng: nonEmptyString },",
+          "        },",
+          "      },",
+          "    },",
+          "    phone: nonEmptyString,",
+          "    website: nonEmptyString,",
+          "    company: {",
+          "      type: 'object',",
+          "      required: ['name', 'catchPhrase', 'bs'],",
+          "      properties: {",
+          "        name: nonEmptyString,",
+          "        catchPhrase: nonEmptyString,",
+          "        bs: nonEmptyString,",
+          "      },",
+          "    },",
+          "  },",
+          "};",
+          "",
+          "const expectedStatus = Number(pm.variables.get('expectedStatus'));",
+          "const responseSchema = expectedStatus === 200",
+          "  ? userSchema",
+          "  : { type: 'object', maxProperties: 0 };",
+          "",
+          "pm.test('Status is ' + expectedStatus, () => {",
+          "  pm.response.to.have.status(expectedStatus);",
+          "});",
+          "",
+          "pm.test('Response has a JSON content type', () => {",
+          "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+          "});",
+          "",
+          "pm.test('Entire response satisfies the schema', () => {",
+          "  pm.response.to.have.jsonSchema(responseSchema);",
+          "});",
+          "",
+          "if (expectedStatus === 200) {",
+          "  const body = pm.response.json();",
+          "  const requestedId = Number(pm.variables.replaceIn(pm.request.url.path.at(-1)));",
+          "",
+          "  pm.test('The response belongs to the requested user', () => {",
+          "    pm.expect(body.id).to.equal(requestedId);",
+          "  });",
+          "",
+          "  if (pm.variables.get('checkSchemaGuards') === 'true') {",
+          "    const requiredPaths = [",
+          "      'id', 'name', 'username', 'email', 'address', 'phone', 'website', 'company',",
+          "      'address.street', 'address.suite', 'address.city', 'address.zipcode', 'address.geo',",
+          "      'address.geo.lat', 'address.geo.lng',",
+          "      'company.name', 'company.catchPhrase', 'company.bs',",
+          "    ];",
+          "    const valueAt = (path) => path.split('.').reduce((value, key) => value[key], body);",
+          "    const stringPaths = requiredPaths.filter((path) => typeof valueAt(path) === 'string');",
+          "",
+          "    function changedUser(path, value) {",
+          "      const copy = JSON.parse(JSON.stringify(body));",
+          "      const keys = path.split('.');",
+          "      const field = keys.pop();",
+          "      const parent = keys.reduce((current, key) => current[key], copy);",
+          "",
+          "      if (value === undefined) {",
+          "        delete parent[field];",
+          "      } else {",
+          "        parent[field] = value;",
+          "      }",
+          "",
+          "      return copy;",
+          "    }",
+          "",
+          "    pm.test('User schema rejects every missing required property', () => {",
+          "      for (const path of requiredPaths) {",
+          "        pm.expect(changedUser(path), path).not.to.have.jsonSchema(userSchema);",
+          "      }",
+          "    });",
+          "",
+          "    pm.test('User schema rejects incorrect field types', () => {",
+          "      for (const path of requiredPaths) {",
+          "        const value = valueAt(path);",
+          "        const wrongType = typeof value === 'string' ? 42 : typeof value === 'number' ? '1' : [];",
+          "        pm.expect(changedUser(path, wrongType), path).not.to.have.jsonSchema(userSchema);",
+          "      }",
+          "    });",
+          "",
+          "    pm.test('User schema rejects empty and whitespace-only strings', () => {",
+          "      for (const path of stringPaths) {",
+          "        for (const value of ['', '   ']) {",
+          "          pm.expect(changedUser(path, value), path).not.to.have.jsonSchema(userSchema);",
+          "        }",
+          "      }",
+          "    });",
+          "",
+          "    pm.test('User schema rejects nonpositive and fractional IDs', () => {",
+          "      for (const id of [0, -1, 1.5]) {",
+          "        pm.expect(changedUser('id', id), 'id=' + id).not.to.have.jsonSchema(userSchema);",
+          "      }",
+          "    });",
+          "",
+          "    pm.test('User schema rejects an invalid email address', () => {",
+          "      pm.expect(changedUser('email', 'not-an-email')).not.to.have.jsonSchema(userSchema);",
+          "    });",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "API-001: Get a user",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/users/1",
+          "host": ["{{baseUrl}}"],
+          "path": ["users", "1"]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 200);",
+              "pm.variables.set('checkSchemaGuards', 'true');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-003: Get another existing user",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/users/10",
+          "host": ["{{baseUrl}}"],
+          "path": ["users", "10"]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 200);",
+              "pm.variables.set('checkSchemaGuards', 'false');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-004: Get a missing user",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/users/{{missingUserId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["users", "{{missingUserId}}"]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 404);",
+              "pm.variables.set('checkSchemaGuards', 'false');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-005: Get a user with a zero ID",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/users/0",
+          "host": ["{{baseUrl}}"],
+          "path": ["users", "0"]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 404);",
+              "pm.variables.set('checkSchemaGuards', 'false');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "API-006: Get a user with a nonnumeric ID",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/users/unknown",
+          "host": ["{{baseUrl}}"],
+          "path": ["users", "unknown"]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 404);",
+              "pm.variables.set('checkSchemaGuards', 'false');"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

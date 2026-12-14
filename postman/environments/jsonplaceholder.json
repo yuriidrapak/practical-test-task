@@ -1,0 +1,25 @@
+{
+  "id": "48db73b4-04c9-4b4b-b12c-0612e85e4af4",
+  "name": "JSONPlaceholder",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "https://jsonplaceholder.typicode.com",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "missingPostId",
+      "value": "999999",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "missingUserId",
+      "value": "999999",
+      "type": "default",
+      "enabled": true
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}

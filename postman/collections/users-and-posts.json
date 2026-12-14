@@ -1,0 +1,193 @@
+{
+  "info": {
+    "_postman_id": "1a23ec80-d696-4e19-9722-d831c59c902c",
+    "name": "Users and their posts",
+    "description": "Run all three requests in order. Collection scripts validate complete responses, select a fresh user and verify post ownership.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.info.requestName === 'PM-001: Select a user') {",
+          "  pm.collectionVariables.unset('userId');",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const nonEmptyString = { type: 'string', minLength: 1, pattern: '\\\\S' };",
+          "const positiveInteger = { type: 'integer', minimum: 1 };",
+          "const userSchema = {",
+          "  type: 'object',",
+          "  required: ['id', 'name', 'username', 'email', 'address', 'phone', 'website', 'company'],",
+          "  properties: {",
+          "    id: positiveInteger,",
+          "    name: nonEmptyString,",
+          "    username: nonEmptyString,",
+          "    email: nonEmptyString,",
+          "    address: {",
+          "      type: 'object',",
+          "      required: ['street', 'suite', 'city', 'zipcode', 'geo'],",
+          "      properties: {",
+          "        street: nonEmptyString,",
+          "        suite: nonEmptyString,",
+          "        city: nonEmptyString,",
+          "        zipcode: nonEmptyString,",
+          "        geo: {",
+          "          type: 'object',",
+          "          required: ['lat', 'lng'],",
+          "          properties: { lat: nonEmptyString, lng: nonEmptyString },",
+          "        },",
+          "      },",
+          "    },",
+          "    phone: nonEmptyString,",
+          "    website: nonEmptyString,",
+          "    company: {",
+          "      type: 'object',",
+          "      required: ['name', 'catchPhrase', 'bs'],",
+          "      properties: {",
+          "        name: nonEmptyString,",
+          "        catchPhrase: nonEmptyString,",
+          "        bs: nonEmptyString,",
+          "      },",
+          "    },",
+          "  },",
+          "};",
+          "const postSchema = {",
+          "  type: 'object',",
+          "  required: ['id', 'userId', 'title', 'body'],",
+          "  properties: {",
+          "    id: positiveInteger,",
+          "    userId: positiveInteger,",
+          "    title: nonEmptyString,",
+          "    body: nonEmptyString,",
+          "  },",
+          "};",
+          "const contracts = {",
+          "  'PM-001: Select a user': {",
+          "    status: 200,",
+          "    schema: { type: 'array', minItems: 1, items: userSchema },",
+          "  },",
+          "  'PM-002: Get the selected user posts': {",
+          "    status: 200,",
+          "    schema: { type: 'array', minItems: 1, items: postSchema },",
+          "  },",
+          "  'PM-003: Get a missing post': {",
+          "    status: 404,",
+          "    schema: { type: 'object', maxProperties: 0 },",
+          "  },",
+          "};",
+          "const contract = contracts[pm.info.requestName];",
+          "",
+          "pm.test(`Status is ${contract.status}`, () => {",
+          "  pm.response.to.have.status(contract.status);",
+          "});",
+          "",
+          "pm.test('Response has a JSON content type', () => {",
+          "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+          "});",
+          "",
+          "pm.test('Entire response satisfies the schema', () => {",
+          "  pm.response.to.have.jsonSchema(contract.schema);",
+          "});",
+          "",
+          "const body = pm.response.json();",
+          "",
+          "if (pm.info.requestName === 'PM-001: Select a user') {",
+          "  pm.test('A valid user ID is stored for the next request', () => {",
+          "    pm.expect(body).to.be.an('array').that.is.not.empty;",
+          "    pm.expect(body[0].id).to.be.a('number').above(0);",
+          "    pm.expect(Number.isInteger(body[0].id)).to.equal(true);",
+          "    pm.collectionVariables.set('userId', body[0].id);",
+          "  });",
+          "}",
+          "",
+          "if (pm.info.requestName === 'PM-002: Get the selected user posts') {",
+          "  pm.test('Every post belongs to the selected user', () => {",
+          "    const userId = Number(pm.collectionVariables.get('userId'));",
+          "    pm.expect(userId).to.be.above(0);",
+          "    pm.expect(body).to.be.an('array').that.is.not.empty;",
+          "    body.forEach((post) => pm.expect(post.userId, `Post ${post.id}`).to.equal(userId));",
+          "  });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "PM-001: Select a user",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/users",
+          "host": ["{{baseUrl}}"],
+          "path": ["users"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "PM-002: Get the selected user posts",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/posts?userId={{userId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["posts"],
+          "query": [
+            {
+              "key": "userId",
+              "value": "{{userId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "PM-003: Get a missing post",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/posts/{{missingPostId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["posts", "{{missingPostId}}"]
+        }
+      },
+      "response": []
+    }
+  ]
+}

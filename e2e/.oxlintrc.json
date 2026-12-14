@@ -1,0 +1,30 @@
+{
+  "$schema": "../node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "oxc"],
+  "env": { "node": true },
+  "categories": { "correctness": "error" },
+  "ignorePatterns": [
+    "node_modules/**",
+    ".auth/**",
+    "playwright-report/**",
+    "test-results/**",
+    "reports/**",
+    "blob-report/**"
+  ],
+  "overrides": [
+    {
+      "files": ["**/*.ts"],
+      "rules": {
+        "typescript/no-explicit-any": "error",
+        "typescript/no-floating-promises": "error",
+        "typescript/no-misused-promises": "error",
+        "typescript/no-unsafe-assignment": "error",
+        "typescript/no-unsafe-argument": "error",
+        "typescript/no-unsafe-call": "error",
+        "typescript/no-unsafe-member-access": "error",
+        "typescript/no-unsafe-return": "error",
+        "typescript/restrict-template-expressions": ["error", { "allowNumber": true }]
+      }
+    }
+  ]
+}

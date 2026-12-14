@@ -1,0 +1,359 @@
+{
+  "info": {
+    "_postman_id": "926e5103-df7b-41fb-a758-0a0a627d8c47",
+    "name": "Create and read a post",
+    "description": "Check a real existing post, then create and read back standard, Unicode/multiline and empty-text payloads. POST returns 201 and echoes the data; GET of each returned ID must return 404 with an empty object. JSONPlaceholder accepts empty text and does not persist new posts. Run each folder in order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const positiveInteger = { type: 'integer', minimum: 1 };",
+          "const postSchema = {",
+          "  type: 'object',",
+          "  required: ['id', 'userId', 'title', 'body'],",
+          "  properties: {",
+          "    id: positiveInteger,",
+          "    userId: positiveInteger,",
+          "    title: { type: 'string' },",
+          "    body: { type: 'string' },",
+          "  },",
+          "};",
+          "const isCreate = pm.request.method === 'POST';",
+          "const isExistingPost = pm.info.requestName === 'API-009: Get an existing post';",
+          "const expectedStatus = isCreate ? 201 : isExistingPost ? 200 : 404;",
+          "const responseSchema = expectedStatus === 404",
+          "  ? { type: 'object', maxProperties: 0 }",
+          "  : postSchema;",
+          "",
+          "pm.test('Status is ' + expectedStatus, () => {",
+          "  pm.response.to.have.status(expectedStatus);",
+          "});",
+          "",
+          "pm.test('Response has a JSON content type', () => {",
+          "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+          "});",
+          "",
+          "pm.test('Entire response satisfies the schema', () => {",
+          "  pm.response.to.have.jsonSchema(responseSchema);",
+          "});",
+          "",
+          "if (isCreate) {",
+          "  pm.test('The response echoes the complete input and provides a generated ID', () => {",
+          "    const payload = JSON.parse(pm.collectionVariables.get('postPayload'));",
+          "    const body = pm.response.json();",
+          "",
+          "    pm.expect(body).to.deep.equal({ ...payload, id: body.id });",
+          "    pm.collectionVariables.set('createdPostId', body.id);",
+          "  });",
+          "} else if (isExistingPost) {",
+          "  pm.test('The response belongs to the requested existing post', () => {",
+          "    pm.expect(pm.response.json().id).to.equal(1);",
+          "  });",
+          "} else {",
+          "  pm.test('Readback uses the ID returned by the preceding POST', () => {",
+          "    const createdId = Number(pm.collectionVariables.get('createdPostId'));",
+          "    const requestPath = pm.variables.replaceIn(pm.request.url.path.join('/'));",
+          "",
+          "    pm.expect(Number.isInteger(createdId) && createdId > 0).to.equal(true);",
+          "    pm.expect(requestPath).to.equal('posts/' + createdId);",
+          "  });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "API-009: Get an existing post",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/posts/1",
+          "host": ["{{baseUrl}}"],
+          "path": ["posts", "1"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Standard post",
+      "item": [
+        {
+          "name": "API-002: Create a post",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts",
+              "host": ["{{baseUrl}}"],
+              "path": ["posts"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{postPayload}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('createdPostId');",
+                  "pm.collectionVariables.unset('postPayload');",
+                  "",
+                  "const payload = {",
+                  "  \"userId\": 1,",
+                  "  \"title\": \"Checkout feedback {{$guid}}\",",
+                  "  \"body\": \"Two items were included in the checkout overview.\"",
+                  "};",
+                  "payload.title = pm.variables.replaceIn(payload.title);",
+                  "pm.collectionVariables.set('postPayload', JSON.stringify(payload));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-002: Read the created post",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/{{createdPostId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["posts", "{{createdPostId}}"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const createdId = Number(pm.collectionVariables.get('createdPostId'));",
+                  "",
+                  "pm.expect(",
+                  "  Number.isInteger(createdId) && createdId > 0,",
+                  "  'Run the preceding POST in this folder before reading its returned ID',",
+                  ").to.equal(true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Unicode and multiline text",
+      "item": [
+        {
+          "name": "API-007: Create a post",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts",
+              "host": ["{{baseUrl}}"],
+              "path": ["posts"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{postPayload}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('createdPostId');",
+                  "pm.collectionVariables.unset('postPayload');",
+                  "",
+                  "const payload = {",
+                  "  \"userId\": 10,",
+                  "  \"title\": \"Відгук — café 🧪 {{$guid}}\",",
+                  "  \"body\": \"First line\\nSecond line: \\\"quoted\\\" & <tags> \\\\ slash\"",
+                  "};",
+                  "payload.title = pm.variables.replaceIn(payload.title);",
+                  "pm.collectionVariables.set('postPayload', JSON.stringify(payload));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-007: Read the created post",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/{{createdPostId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["posts", "{{createdPostId}}"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const createdId = Number(pm.collectionVariables.get('createdPostId'));",
+                  "",
+                  "pm.expect(",
+                  "  Number.isInteger(createdId) && createdId > 0,",
+                  "  'Run the preceding POST in this folder before reading its returned ID',",
+                  ").to.equal(true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Empty title and body",
+      "item": [
+        {
+          "name": "API-008: Create a post",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts",
+              "host": ["{{baseUrl}}"],
+              "path": ["posts"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{postPayload}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('createdPostId');",
+                  "pm.collectionVariables.unset('postPayload');",
+                  "",
+                  "const payload = {",
+                  "  \"userId\": 1,",
+                  "  \"title\": \"\",",
+                  "  \"body\": \"\"",
+                  "};",
+                  "payload.title = pm.variables.replaceIn(payload.title);",
+                  "pm.collectionVariables.set('postPayload', JSON.stringify(payload));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "API-008: Read the created post",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posts/{{createdPostId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["posts", "{{createdPostId}}"]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const createdId = Number(pm.collectionVariables.get('createdPostId'));",
+                  "",
+                  "pm.expect(",
+                  "  Number.isInteger(createdId) && createdId > 0,",
+                  "  'Run the preceding POST in this folder before reading its returned ID',",
+                  ").to.equal(true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
