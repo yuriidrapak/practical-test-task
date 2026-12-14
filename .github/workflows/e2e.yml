@@ -1,0 +1,85 @@
+name: E2E tests
+
+on:
+  push:
+    paths:
+      - 'e2e/**'
+      - '.github/workflows/e2e.yml'
+      - '.nvmrc'
+      - '.oxfmtrc.json'
+      - 'package.json'
+      - 'package-lock.json'
+  pull_request:
+    paths:
+      - 'e2e/**'
+      - '.github/workflows/e2e.yml'
+      - '.nvmrc'
+      - '.oxfmtrc.json'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Playwright checkout tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install E2E dependencies
+        run: npm ci --workspace e2e --include-workspace-root
+
+      - name: Check TypeScript
+        run: npm run typecheck --workspace e2e
+
+      - name: Lint E2E tests
+        run: npm run lint --workspace e2e
+
+      - name: Check E2E formatting
+        run: npm run format:check --workspace e2e
+
+      - name: Install Chromium
+        run: npm exec --workspace e2e -- playwright install --with-deps chromium
+
+      - name: Configure demo accounts
+        run: cp e2e/.env.example e2e/.env
+
+      - name: Run E2E tests
+        run: npm run e2e:test
+
+      - name: Upload E2E reports
+        id: reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: e2e-results
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+            e2e/reports/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Link E2E reports
+        if: ${{ !cancelled() && steps.reports.outputs.artifact-url != '' }}
+        run: printf '\n[Download E2E reports and traces](%s)\n' "$REPORT_ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          REPORT_ARTIFACT_URL: ${{ steps.reports.outputs.artifact-url }}

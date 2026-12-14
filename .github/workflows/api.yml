@@ -1,0 +1,73 @@
+name: API tests
+
+on:
+  push:
+    paths:
+      - 'postman/**'
+      - '.github/workflows/api.yml'
+      - '.nvmrc'
+      - '.oxfmtrc.json'
+      - 'package.json'
+      - 'package-lock.json'
+  pull_request:
+    paths:
+      - 'postman/**'
+      - '.github/workflows/api.yml'
+      - '.nvmrc'
+      - '.oxfmtrc.json'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: Postman and Newman
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --workspace postman --include-workspace-root
+
+      - name: Lint API workspace
+        run: npm run lint --workspace postman
+
+      - name: Check API formatting
+        run: npm run format:check --workspace postman
+
+      - name: Run API tests
+        run: npm run api:test
+
+      - name: Upload API reports
+        id: reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: api-results
+          path: postman/reports/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Link API reports
+        if: ${{ !cancelled() && steps.reports.outputs.artifact-url != '' }}
+        env:
+          REPORT_ARTIFACT_URL: ${{ steps.reports.outputs.artifact-url }}
+        run: |
+          printf '\n[Download API reports](%s)\n' "$REPORT_ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
