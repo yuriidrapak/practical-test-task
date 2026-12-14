@@ -2,11 +2,7 @@ const { appendFileSync, mkdirSync, readFileSync, writeFileSync } = require('node
 const { resolve } = require('node:path');
 
 const reportsDirectory = resolve(__dirname, '../reports');
-const collectionReports = [
-  { filename: 'user-contract.json', name: 'User contracts' },
-  { filename: 'create-and-read-post.json', name: 'Create and read a post' },
-  { filename: 'users-and-posts.json', name: 'Users and their posts' },
-];
+const collectionReport = { filename: 'jsonplaceholder.json', name: 'JSONPlaceholder API tests' };
 
 function escapeCell(value) {
   return String(value)
@@ -127,7 +123,7 @@ function readResult(collection) {
   }
 }
 
-const results = collectionReports.map(readResult);
+const results = [readResult(collectionReport)];
 const lines = [
   '# API test results',
   '',
